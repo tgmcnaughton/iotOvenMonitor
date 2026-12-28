@@ -1,0 +1,97 @@
+:root{color-scheme:dark;--bg:#111416;--surface:#1b2024;--text:#f4f6f8;--muted:#a6aeb5;--line:#363d43;--upper:#ffab55;--lower:#78bbff;--ok:#80dca4;--warn:#ffcc80}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{font-variant-numeric:tabular-nums}
+main{max-width:none;margin:auto;padding:clamp(8px,1.4vw,20px);display:flex;flex-direction:column;gap:8px;height:100vh;height:100dvh;min-height:300px}
+header{display:flex;align-items:center;gap:10px;flex:none}
+h1,h2{margin:0}
+h1{font-size:clamp(20px,2.5vw,27px);letter-spacing:-.04em;font-weight:650}
+h2{font-size:15px;font-weight:600}
+.connection{margin-left:auto;display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#77838d}
+.connection.live .dot{background:var(--ok)}.connection.demo .dot{background:#80a9ed}.connection.warn .dot{background:var(--warn)}
+button,input{font:inherit;box-sizing:border-box;min-width:0;color:var(--text)}
+button{background:#292f34;border:1px solid #40484e;border-radius:7px;cursor:pointer;touch-action:manipulation;font-weight:600;min-height:36px}
+button:hover{background:#343c43}button:active{transform:scale(.97)}button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible{outline:2px solid #eff5ff;outline-offset:2px}
+.icon-button{font-size:23px;border-color:transparent;background:transparent;width:32px;min-height:30px;color:var(--muted)}
+.upper{--accent:var(--upper)}.lower{--accent:var(--lower)}
+/* Chart occupies all remaining viewport space; readouts are a separate overlay
+   so the D3 redraw never removes them and never reserves chart height. */
+.history{background:#15191c;border:1px solid #2b3238;border-radius:12px;padding:8px 10px 6px;display:flex;flex:1 1 0;flex-direction:column;min-height:140px;min-width:0;overflow:hidden}
+.chart-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.chart-title{color:var(--muted);font-size:13px}
+.ranges{display:flex;gap:3px;background:#23292e;border-radius:8px;padding:2px}
+.ranges button{padding:3px 10px;min-height:28px;background:transparent;border:none;color:var(--muted);font-size:12px}
+.ranges button.active{background:#434d55;color:white}
+.chart-stage{flex:1 1 0;position:relative;min-height:110px;min-width:0;margin:4px 0}
+#chart{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+#chart svg{display:block;position:absolute;inset:0;width:100%;height:100%;min-height:0}
+.axis text{fill:#a6aeb5;font-size:11px}.axis path,.axis line{stroke:#404a51}.grid line{stroke:#353e44;stroke-dasharray:3 4}.grid path{display:none}
+.ovens{position:absolute;z-index:2;top:8px;left:48px;right:15px;display:flex;justify-content:space-between;align-items:flex-start;gap:7px;pointer-events:none}
+.oven{min-width:0;max-width:49%;padding:4px 8px 5px;border-radius:9px;background:rgba(17,20,22,.64);text-shadow:0 1px 3px #111416,0 0 8px #111416}
+.oven.lower{text-align:right}
+.oven-heading{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.oven.lower .oven-heading{justify-content:flex-end}
+.oven-heading h2{font-size:clamp(10px,1.4vw,15px);text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.probe{font-size:10px;color:var(--muted)}.probe.bad{color:var(--warn);font-weight:700}
+.readout{display:flex;align-items:baseline;gap:3px;line-height:.98;white-space:nowrap;color:var(--accent);margin:2px 0}
+.oven.lower .readout{justify-content:flex-end}
+.temperature{font-size:clamp(35px,7.9vw,94px);font-weight:650;letter-spacing:-.065em}
+.oven.unreliable .temperature{opacity:.55}
+.degree{font-size:clamp(13px,2.5vw,30px);font-weight:500;opacity:.85}
+.difference{font-size:clamp(10px,1.4vw,15px);color:#e1e5e8;line-height:1.2}
+.tooltip{position:absolute;pointer-events:none;background:#111416f5;color:#e6edf3;padding:8px 10px;border:1px solid #444e55;border-radius:8px;white-space:nowrap;z-index:4;font-size:12px;box-shadow:0 5px 15px #0007}
+.tooltip[hidden]{display:none}
+.chart-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;flex:none}
+.targets-toggle{display:flex;align-items:center;gap:5px;cursor:pointer}.targets-toggle input{accent-color:#78bbff;width:15px;height:15px;margin:0}
+/* Low-profile setpoint toolbar, outside the chart so touches never change a
+   target accidentally. Keep forms/status IDs for the original backend. */
+.setpoint-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.control-group{background:var(--surface);border:1px solid #30373d;border-radius:9px;padding:5px 8px;min-width:0}
+.setpoint{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.setpoint label{font-size:11px;color:var(--accent);font-weight:600;white-space:nowrap;margin-right:auto;flex:none}
+.adjust{width:34px;flex:none;font-size:18px;line-height:1}
+.setpoint input{background:#111416;border:1px solid #41484f;border-radius:6px;font-size:17px;font-weight:600;text-align:center;width:60px;min-height:36px;appearance:textfield;-moz-appearance:textfield}
+.setpoint input::-webkit-inner-spin-button,.setpoint input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.save{border:1px solid var(--accent);background:transparent;color:var(--accent);padding:0 9px;min-width:39px}
+.save.pending{background:var(--accent);color:#161a1d}
+.feedback{font-size:11px;color:var(--muted);height:0;overflow:hidden}
+.feedback:not(:empty){height:auto;margin-top:3px}.feedback.error{color:var(--warn)}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;color:var(--muted);font-size:10px;flex:none}
+@media(max-width:580px) and (orientation:portrait){
+ main{padding:8px;gap:7px}
+ .ovens{left:39px;right:9px;top:6px;gap:3px}
+ .oven{padding:3px 4px}
+ .temperature{font-size:clamp(30px,9vw,49px)}
+ .degree{font-size:13px}
+ .difference{font-size:10px}
+ .oven-heading h2{font-size:10px}
+ .setpoint-bar{grid-template-columns:1fr;gap:4px}
+ .setpoint label{font-size:12px}
+ .adjust{width:43px}
+ .setpoint input{width:72px}
+ .save{min-width:52px}
+ .ranges button{padding:3px 7px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ main{padding:5px 8px;gap:5px}
+ header{min-height:24px}h1{font-size:21px}.icon-button{min-height:24px}
+ .history{padding:5px 7px 4px;min-height:130px}
+ .chart-stage{margin:2px 0;min-height:100px}
+ .chart-title{font-size:12px}
+ .ranges button{min-height:23px;padding:1px 8px;font-size:11px}
+ .ovens{top:4px;left:47px;right:14px}
+ .oven{padding:3px 7px}
+ .temperature{font-size:clamp(36px,12.5vh,64px)}
+ .degree{font-size:clamp(14px,4vh,22px)}
+ .difference,.probe{font-size:10px}
+ .oven-heading h2{font-size:11px}
+ .chart-footer,footer{font-size:10px}
+ .control-group{padding:3px 6px}
+ .setpoint input,.adjust,.save{min-height:31px}
+ .setpoint label{font-size:10px}
+}
+@media(max-width:520px) and (orientation:landscape){
+ .setpoint{gap:3px}.setpoint label{white-space:normal;font-size:10px}.adjust{width:25px}.setpoint input{width:43px}.save{min-width:32px;padding:0 4px}
+}

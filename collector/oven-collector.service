@@ -1,0 +1,15 @@
+[Unit]
+Description=Double oven Particle to InfluxDB collector
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Code-Aragorn/iotOvenMonitor/collector
+EnvironmentFile=%h/.config/oven-collector.env
+Environment=OVEN_OUTBOX=%h/.local/state/oven-collector/outbox.sqlite3
+ExecStart=/usr/bin/python3 -u oven_collector.py
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target

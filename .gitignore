@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Credentials
+.env
+*.env
+credentials*
+*secrets*
+github-pages/docs/config.json
+firmware/particle/legacy/
+
+# Runtime data
+*.sqlite3*
+*.db
+*.log
+*.csv
+
+# Archives and editor files
+*.zip
+.vscode/

@@ -1,0 +1,15 @@
+[Unit]
+Description=LAN kitchen oven monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/Code-Aragorn/iotOvenMonitor/oven-kiosk
+EnvironmentFile=%h/.config/oven-kiosk.env
+ExecStart=%h/Code-Aragorn/iotOvenMonitor/oven-kiosk/.venv/bin/uvicorn app:create_app --factory --host 0.0.0.0 --port 8095
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+[Install]
+WantedBy=default.target

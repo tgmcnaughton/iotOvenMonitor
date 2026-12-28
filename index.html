@@ -50,8 +50,8 @@ async function loadPublicConfig(signal){
  return parseConfig(await response.json());
 }
 const MAX_POINTS=30000, MAX_AGE=7*86400;
-const MODES=['Cool / stable','Warm / stable','Changing'];
-const INTERVAL=[120,30,5];
+const MODES=['Cool / stable','Warm / stable','Changing','Cooling','Idle'];
+const INTERVAL=[120,30,5,300,1800];
 const COLORS=['#b34d25','#176f78'];
 let points=[], latest=null, range=7200, source='', controller=null, generation=0, timer=null, streamOpen=false, demo=false, retry=0, lastPacket=0, storageWarning='', chartView=null, connectionError='', openedAt=0;
 const seconds=()=>Math.floor(Date.now()/1000);
@@ -60,7 +60,7 @@ function decode(data){
  const p=typeof data==='string'?JSON.parse(data):data;
  if(p?.v!==1||!Array.isArray(p.d))throw Error('Unsupported telemetry format');
  if(!p.d.length)return null;
- if(!Number.isInteger(p.t)||p.t<=0||!Number.isInteger(p.s)||p.s<=0||!Number.isInteger(p.q)||p.q<p.d.length||!Number.isInteger(p.m)||p.m<0||p.m>2||!Array.isArray(p.f)||p.f.length!==2||p.f.some(x=>!Number.isInteger(x)||x<0||x>256)||p.d.length>20)throw Error('Invalid telemetry header');
+ if(!Number.isInteger(p.t)||p.t<=0||!Number.isInteger(p.s)||p.s<=0||!Number.isInteger(p.q)||p.q<p.d.length||!Number.isInteger(p.m)||p.m<0||p.m>4||!Array.isArray(p.f)||p.f.length!==2||p.f.some(x=>!Number.isInteger(x)||x<0||x>256)||p.d.length>20)throw Error('Invalid telemetry header');
  let previous=-1;
  const rows=p.d.map((r,i)=>{
   if(!Array.isArray(r)||r.length!==3||!Number.isInteger(r[0])||r[0]<0||!validTemp(r[1])||!validTemp(r[2]))throw Error('Invalid telemetry row');
@@ -106,7 +106,7 @@ function render(){
   let prior=null;if(last){for(let j=points.length-1;j>=0;j--){let p=points[j];if(p[0]<last[0]-150)break;if(p[0]<=last[0]-60){prior=p;break;}}}
   $('trend'+i).textContent=prior&&prior[i+1]!==null&&last[i+1]!==null?((last[i+1]-prior[i+1])/10>0?'+':'')+((last[i+1]-prior[i+1])/10).toFixed(1)+'° over '+Math.round((last[0]-prior[0])/60)+' min':'';
  }
- $('mode').textContent=latest?MODES[latest.m]+' · '+(demo?'simulated':'device')+' · '+INTERVAL[latest.m]+' s event interval':'Waiting for live readings';
+ $('mode').textContent=latest?MODES[latest.m]+' · '+(demo?'simulated':'device')+' · '+(INTERVAL[latest.m]>=60?INTERVAL[latest.m]/60+' min':INTERVAL[latest.m]+' s')+' event interval':'Waiting for live readings';
  $('last').textContent='Last sample: '+(last?date(last[0]).toLocaleString():'—');
  $('count').textContent=points.length.toLocaleString()+' stored samples'+(demo?' (demo)':'');
  $('export').disabled=!points.length;
@@ -115,7 +115,7 @@ function render(){
   let stale=latest&&seconds()-latest.t>Math.max(25,INTERVAL[latest.m]*2+15);
   if(stale)setStatus('Stale readings','bad');
   else if(streamOpen&&latest)setStatus('Live','good');
-  else if(streamOpen)setStatus(openedAt&&seconds()-openedAt>150?'No fresh events':'Waiting for data',openedAt&&seconds()-openedAt>150?'bad':'');
+  else if(streamOpen)setStatus(openedAt&&seconds()-openedAt>1830?'No fresh events':'Waiting for data',openedAt&&seconds()-openedAt>1830?'bad':'');
   else setStatus(retry?'Reconnecting':'Connecting','bad');
  }else setStatus(connectionError?'Connection error':points.length?'Disconnected · history':'Not connected',connectionError?'bad':'');
  if(storageWarning)$('message').textContent=storageWarning;
@@ -147,7 +147,7 @@ async function runStream(c,g,signal){
    const res=await fetch(eventUrl(c),{method:'GET',headers,signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
    if(!res.ok){const err=Error('Particle stream HTTP '+res.status);err.fatal=[400,401,403,404].includes(res.status);throw err}
    if(!res.body)throw Error('Streaming is unavailable');
-   streamOpen=true;openedAt=seconds();$('message').textContent='Listening for oven events. First readings may take up to two minutes when idle.';render();
+   streamOpen=true;openedAt=seconds();$('message').textContent='Listening for oven events. First readings may take up to 30 minutes when idle.';render();
    const reader=res.body.getReader(),decoder=new TextDecoder();let buffer='';
    try{
     while(!signal.aborted){const {value,done}=await reader.read();if(done)break;

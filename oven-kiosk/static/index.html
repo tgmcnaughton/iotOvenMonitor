@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111416">
+<meta name="color-scheme" content="dark">
+<title>Ovens</title>
+<link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body>
+<main>
+  <header><h1>Ovens</h1><div id="connection" class="connection" role="status"><span class="dot"></span><span id="connection-text">Connecting</span></div><button id="fullscreen" class="icon-button" aria-label="Toggle full screen" title="Full screen">⛶</button></header>
+
+  <section class="history" aria-label="Temperature chart">
+    <div class="chart-header"><h2 class="chart-title">Temperature</h2><div class="ranges" role="group" aria-label="Chart time range">
+      <button data-range="15">15m</button><button data-range="30" class="active" aria-pressed="true">30m</button><button data-range="60">1h</button><button data-range="120">2h</button>
+    </div></div>
+    <div class="chart-stage">
+      <div id="chart" role="img" aria-label="Temperature history for both ovens"></div>
+  <section class="ovens" aria-label="Current temperatures">
+    <article class="oven upper" id="oven1">
+      <div class="oven-heading"><h2>Upper oven</h2><span class="probe" id="probe1">Waiting</span></div>
+      <div class="readout"><span class="temperature" id="temp1">—</span><span class="degree">°F</span></div>
+      <div class="difference" id="delta1">No target set</div>
+
+    </article>
+    <article class="oven lower" id="oven2">
+      <div class="oven-heading"><h2>Lower oven</h2><span class="probe" id="probe2">Waiting</span></div>
+      <div class="readout"><span class="temperature" id="temp2">—</span><span class="degree">°F</span></div>
+      <div class="difference" id="delta2">No target set</div>
+
+    </article>
+  </section>
+    </div>
+    <div class="chart-footer"><span class="chart-units">°F · dashed lines = targets</span><label class="targets-toggle"><input id="show-targets" type="checkbox" checked> Targets</label></div>
+  </section>
+  <section class="setpoint-bar" aria-label="Reference temperature controls">
+<div class="control-group upper">
+      <form class="setpoint" id="form1">
+        <label for="target1">Upper set °F</label>
+        <button class="adjust" type="button" data-oven="1" data-step="-5" aria-label="Decrease upper target">−</button>
+        <input type="number" inputmode="numeric" min="0" max="600" step="1" id="target1" value="0" aria-label="Upper oven reference setpoint">
+        <button class="adjust" type="button" data-oven="1" data-step="5" aria-label="Increase upper target">+</button>
+        <button type="submit" class="save" id="save1">Set</button>
+      </form>
+      <div class="feedback" id="feedback1" role="status"></div>
+</div>
+<div class="control-group lower">
+      <form class="setpoint" id="form2">
+        <label for="target2">Lower set °F</label>
+        <button class="adjust" type="button" data-oven="2" data-step="-5" aria-label="Decrease lower target">−</button>
+        <input type="number" inputmode="numeric" min="0" max="600" step="1" id="target2" value="0" aria-label="Lower oven reference setpoint">
+        <button class="adjust" type="button" data-oven="2" data-step="5" aria-label="Increase lower target">+</button>
+        <button type="submit" class="save" id="save2">Set</button>
+      </form>
+      <div class="feedback" id="feedback2" role="status"></div>
+</div>
+  </section>
+  <footer><span id="last-update">Waiting for temperatures</span><span>Setpoints are reference only · 0 = off</span></footer>
+</main>
+<script src="/static/d3.v5.min.js"></script>
+<script src="/static/app.js?v=2"></script>
+</body>
+</html>

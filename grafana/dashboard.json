@@ -1,0 +1,780 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_OVEN_INFLUX",
+      "label": "Oven InfluxDB (Flux)",
+      "description": "Select data source with read access to oven_monitor",
+      "type": "datasource",
+      "pluginId": "influxdb",
+      "pluginName": "InfluxDB"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "influxdb",
+      "name": "InfluxDB",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "timeseries",
+      "name": "Time series",
+      "version": ""
+    }
+  ],
+  "id": null,
+  "uid": "iot-oven-monitor",
+  "title": "Double Oven Monitor",
+  "description": "Live oven temperatures and dial accuracy feedback. InfluxDB 2.x / Flux.",
+  "tags": [
+    "oven",
+    "iot",
+    "kitchen"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m"
+    ],
+    "time_options": [
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "6h",
+      "12h",
+      "24h"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "setpoint1",
+        "label": "Oven 1 set \u00b0F (0 = off)",
+        "type": "textbox",
+        "hide": 0,
+        "query": "0",
+        "current": {
+          "selected": false,
+          "text": "0",
+          "value": "0"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "0",
+            "value": "0"
+          }
+        ],
+        "skipUrlSync": false
+      },
+      {
+        "name": "setpoint2",
+        "label": "Oven 2 set \u00b0F (0 = off)",
+        "type": "textbox",
+        "hide": 0,
+        "query": "0",
+        "current": {
+          "selected": false,
+          "text": "0",
+          "value": "0"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "0",
+            "value": "0"
+          }
+        ],
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Oven 1 \u00b7 now",
+      "description": "Latest sample from the last five minutes; invalid probes and stale readings display no value.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "from(bucket: \"oven_monitor\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"1\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> last(column: \"_time\")\n  |> filter(fn: (r) => exists r.valid and r.valid and exists r.temperature_f)\n  |> map(fn: (r) => ({_time:r._time, _value:r.temperature_f}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "fahrenheit",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Oven 1 \u00b7 now \u2212 set",
+      "description": "Measured minus entered setpoint. Positive = hotter; negative = cooler. 0 setpoint disables comparison. Latest sample from the last five minutes; invalid probes and stale readings display no value.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "input = ${setpoint1:doublequote}\nsetpoint = if input =~ /^[0-9]+([.][0-9]+)?$/ then float(v: input) else 0.0\nfrom(bucket: \"oven_monitor\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"1\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> last(column: \"_time\")\n  |> filter(fn: (r) => exists r.valid and r.valid and exists r.temperature_f)\n  |> filter(fn: (r) => setpoint > 0.0)\n  |> map(fn: (r) => ({_time:r._time, _value:r.temperature_f - setpoint}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: \u00b0F",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Oven 2 \u00b7 now",
+      "description": "Latest sample from the last five minutes; invalid probes and stale readings display no value.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "from(bucket: \"oven_monitor\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"2\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> last(column: \"_time\")\n  |> filter(fn: (r) => exists r.valid and r.valid and exists r.temperature_f)\n  |> map(fn: (r) => ({_time:r._time, _value:r.temperature_f}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "fahrenheit",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5794F2"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Oven 2 \u00b7 now \u2212 set",
+      "description": "Measured minus entered setpoint. Positive = hotter; negative = cooler. 0 setpoint disables comparison. Latest sample from the last five minutes; invalid probes and stale readings display no value.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "input = ${setpoint2:doublequote}\nsetpoint = if input =~ /^[0-9]+([.][0-9]+)?$/ then float(v: input) else 0.0\nfrom(bucket: \"oven_monitor\")\n  |> range(start: -5m)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"2\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> last(column: \"_time\")\n  |> filter(fn: (r) => exists r.valid and r.valid and exists r.temperature_f)\n  |> filter(fn: (r) => setpoint > 0.0)\n  |> map(fn: (r) => ({_time:r._time, _value:r.temperature_f - setpoint}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: \u00b0F",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5794F2"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Temperature history \u00b7 actual and setpoint",
+      "description": "Native sample timestamps; dashed setpoints apply to the entire displayed range. Long missing-data gaps are not joined. Setpoints are comparison inputs only.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "from(bucket: \"oven_monitor\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"1\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> filter(fn: (r) => exists r.valid and r.valid and exists r.temperature_f)\n  |> map(fn: (r) => ({_time:r._time, _value:r.temperature_f, _field:\"Oven 1 actual\"}))\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n",
+          "queryType": "flux"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "B",
+          "query": "from(bucket: \"oven_monitor\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"2\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> filter(fn: (r) => exists r.valid and r.valid and exists r.temperature_f)\n  |> map(fn: (r) => ({_time:r._time, _value:r.temperature_f, _field:\"Oven 2 actual\"}))\n  |> group(columns: [\"_field\"])\n  |> sort(columns: [\"_time\"])\n",
+          "queryType": "flux"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "C",
+          "query": "import \"array\"\ninput = ${setpoint1:doublequote}\nsetpoint = if input =~ /^[0-9]+([.][0-9]+)?$/ then float(v: input) else 0.0\n\narray.from(rows: [\n  {_time: v.timeRangeStart, _value:setpoint, _field:\"Oven 1 setpoint\"},\n  {_time: v.timeRangeStop, _value:setpoint, _field:\"Oven 1 setpoint\"}\n])\n  |> filter(fn: (r) => setpoint > 0.0)\n  |> group(columns: [\"_field\"])\n",
+          "queryType": "flux"
+        },
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "D",
+          "query": "import \"array\"\ninput = ${setpoint2:doublequote}\nsetpoint = if input =~ /^[0-9]+([.][0-9]+)?$/ then float(v: input) else 0.0\n\narray.from(rows: [\n  {_time: v.timeRangeStart, _value:setpoint, _field:\"Oven 2 setpoint\"},\n  {_time: v.timeRangeStop, _value:setpoint, _field:\"Oven 2 setpoint\"}\n])\n  |> filter(fn: (r) => setpoint > 0.0)\n  |> group(columns: [\"_field\"])\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "fahrenheit",
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "axisLabel": "Temperature (\u00b0F)",
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Oven 1 actual"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.insertNulls",
+                "value": 270000
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Oven 2 actual"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              },
+              {
+                "id": "custom.insertNulls",
+                "value": 270000
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Oven 1 setpoint"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Oven 2 setpoint"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Oven 1 \u00b7 mean",
+      "description": "Time-weighted over selected dashboard range. Requires at least 10 minutes of valid intervals and 80% coverage; excludes gaps over 270 seconds. Select a stable post-preheat period.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "from(bucket: \"oven_monitor\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"1\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with\n      good: exists r.valid and r.valid and exists r.temperature_f,\n      temp: if exists r.temperature_f then r.temperature_f else 0.0,\n      ts: float(v: int(v: r._time)) / 1000000000.0\n  }))\n  |> reduce(\n      identity: {prev_t: 0.0, prev_value: 0.0, prev_good: false, seconds: 0.0, area: 0.0},\n      fn: (r, accumulator) => {\n          dt = r.ts - accumulator.prev_t\n          usable = accumulator.prev_good and r.good and dt > 0.0 and dt <= 270.0\n          return {\n              prev_t: r.ts,\n              prev_value: r.temp,\n              prev_good: r.good,\n              seconds: accumulator.seconds + (if usable then dt else 0.0),\n              area: accumulator.area + (if usable then dt * (accumulator.prev_value + r.temp) / 2.0 else 0.0)\n          }\n      }\n  )\n  |> filter(fn: (r) => r.seconds >= 600.0 and r.seconds >= 0.8 * float(v: int(v: v.timeRangeStop) - int(v: v.timeRangeStart)) / 1000000000.0)\n  |> map(fn: (r) => ({_time: v.timeRangeStop, _value: r.area / r.seconds}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "fahrenheit",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Oven 1 \u00b7 mean \u2212 set",
+      "description": "Measured minus entered setpoint. Positive = hotter; negative = cooler. 0 setpoint disables comparison. Time-weighted over selected dashboard range. Requires at least 10 minutes of valid intervals and 80% coverage; excludes gaps over 270 seconds. Select a stable post-preheat period.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "input = ${setpoint1:doublequote}\nsetpoint = if input =~ /^[0-9]+([.][0-9]+)?$/ then float(v: input) else 0.0\nfrom(bucket: \"oven_monitor\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"1\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with\n      good: exists r.valid and r.valid and exists r.temperature_f,\n      temp: if exists r.temperature_f then r.temperature_f else 0.0,\n      ts: float(v: int(v: r._time)) / 1000000000.0\n  }))\n  |> reduce(\n      identity: {prev_t: 0.0, prev_value: 0.0, prev_good: false, seconds: 0.0, area: 0.0},\n      fn: (r, accumulator) => {\n          dt = r.ts - accumulator.prev_t\n          usable = accumulator.prev_good and r.good and dt > 0.0 and dt <= 270.0\n          return {\n              prev_t: r.ts,\n              prev_value: r.temp,\n              prev_good: r.good,\n              seconds: accumulator.seconds + (if usable then dt else 0.0),\n              area: accumulator.area + (if usable then dt * (accumulator.prev_value + r.temp) / 2.0 else 0.0)\n          }\n      }\n  )\n  |> filter(fn: (r) => r.seconds >= 600.0 and r.seconds >= 0.8 * float(v: int(v: v.timeRangeStop) - int(v: v.timeRangeStart)) / 1000000000.0)\n  |> filter(fn: (r) => setpoint > 0.0)\n  |> map(fn: (r) => ({_time: v.timeRangeStop, _value: r.area / r.seconds - setpoint}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: \u00b0F",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Oven 2 \u00b7 mean",
+      "description": "Time-weighted over selected dashboard range. Requires at least 10 minutes of valid intervals and 80% coverage; excludes gaps over 270 seconds. Select a stable post-preheat period.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "from(bucket: \"oven_monitor\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"2\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with\n      good: exists r.valid and r.valid and exists r.temperature_f,\n      temp: if exists r.temperature_f then r.temperature_f else 0.0,\n      ts: float(v: int(v: r._time)) / 1000000000.0\n  }))\n  |> reduce(\n      identity: {prev_t: 0.0, prev_value: 0.0, prev_good: false, seconds: 0.0, area: 0.0},\n      fn: (r, accumulator) => {\n          dt = r.ts - accumulator.prev_t\n          usable = accumulator.prev_good and r.good and dt > 0.0 and dt <= 270.0\n          return {\n              prev_t: r.ts,\n              prev_value: r.temp,\n              prev_good: r.good,\n              seconds: accumulator.seconds + (if usable then dt else 0.0),\n              area: accumulator.area + (if usable then dt * (accumulator.prev_value + r.temp) / 2.0 else 0.0)\n          }\n      }\n  )\n  |> filter(fn: (r) => r.seconds >= 600.0 and r.seconds >= 0.8 * float(v: int(v: v.timeRangeStop) - int(v: v.timeRangeStart)) / 1000000000.0)\n  |> map(fn: (r) => ({_time: v.timeRangeStop, _value: r.area / r.seconds}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "fahrenheit",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5794F2"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Oven 2 \u00b7 mean \u2212 set",
+      "description": "Measured minus entered setpoint. Positive = hotter; negative = cooler. 0 setpoint disables comparison. Time-weighted over selected dashboard range. Requires at least 10 minutes of valid intervals and 80% coverage; excludes gaps over 270 seconds. Select a stable post-preheat period.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "${DS_OVEN_INFLUX}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "${DS_OVEN_INFLUX}"
+          },
+          "refId": "A",
+          "query": "input = ${setpoint2:doublequote}\nsetpoint = if input =~ /^[0-9]+([.][0-9]+)?$/ then float(v: input) else 0.0\nfrom(bucket: \"oven_monitor\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"oven_temperature\" and r.oven == \"2\" and (r._field == \"temperature_f\" or r._field == \"valid\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> sort(columns: [\"_time\"])\n  |> map(fn: (r) => ({r with\n      good: exists r.valid and r.valid and exists r.temperature_f,\n      temp: if exists r.temperature_f then r.temperature_f else 0.0,\n      ts: float(v: int(v: r._time)) / 1000000000.0\n  }))\n  |> reduce(\n      identity: {prev_t: 0.0, prev_value: 0.0, prev_good: false, seconds: 0.0, area: 0.0},\n      fn: (r, accumulator) => {\n          dt = r.ts - accumulator.prev_t\n          usable = accumulator.prev_good and r.good and dt > 0.0 and dt <= 270.0\n          return {\n              prev_t: r.ts,\n              prev_value: r.temp,\n              prev_good: r.good,\n              seconds: accumulator.seconds + (if usable then dt else 0.0),\n              area: accumulator.area + (if usable then dt * (accumulator.prev_value + r.temp) / 2.0 else 0.0)\n          }\n      }\n  )\n  |> filter(fn: (r) => r.seconds >= 600.0 and r.seconds >= 0.8 * float(v: int(v: v.timeRangeStop) - int(v: v.timeRangeStart)) / 1000000000.0)\n  |> filter(fn: (r) => setpoint > 0.0)\n  |> map(fn: (r) => ({_time: v.timeRangeStop, _value: r.area / r.seconds - setpoint}))\n",
+          "queryType": "flux"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: \u00b0F",
+          "decimals": 1,
+          "noValue": "\u2014",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5794F2"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "orientation": "auto",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 10,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**Accuracy check:** Enter the dial settings in \u00b0F above (0 = oven off). Select a stable, post-preheat period spanning several thermostat cycles. Mean error is measured \u2212 setpoint, time-weighted for adaptive sampling. Mean requires \u226510 min of valid intervals and \u226580% coverage. Setpoints are temporary dashboard inputs, not recorded history or control commands."
+      }
+    }
+  ],
+  "links": [],
+  "annotations": {
+    "list": []
+  }
+}
